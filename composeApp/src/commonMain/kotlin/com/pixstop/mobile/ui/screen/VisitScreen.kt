@@ -44,6 +44,7 @@ import com.pixstop.mobile.ui.components.PixelInput
 import com.pixstop.mobile.ui.components.PixelLoader
 import com.pixstop.mobile.ui.components.PixelScreenTopBar
 import com.pixstop.mobile.ui.components.QrCodeScannerScreen
+import com.pixstop.mobile.ui.components.ProductImage
 import com.pixstop.mobile.ui.components.QuantityStepper
 import com.pixstop.mobile.ui.components.SensorCard
 import com.pixstop.mobile.ui.components.pixelShadow
@@ -271,17 +272,30 @@ private fun CountRow(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // O nome em cima, com a largura toda: na tela estreita ele não
-            // pode disputar espaço com os botões e quebrar letra por letra.
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(text = product.name, style = PixTypography.bodySecondary, color = PixColors.Gray100)
-                Text(
-                    text = product.category ?: if (counted == null) "não contado" else "contado",
-                    style = PixTypography.caption,
-                    color = PixColors.Gray400,
+            // A foto e o nome em cima, com a largura toda: na tela estreita o
+            // nome não pode disputar espaço com os botões e quebrar letra por
+            // letra. A foto é o que se reconhece de longe na prateleira.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ProductImage(
+                    name = product.name,
+                    imageUrl = product.imageUrl,
+                    initialStyle = PixTypography.bodySecondary,
+                    modifier = Modifier.size(64.dp).border(2.dp, PixColors.Gray600),
                 )
-                if (product.hasExpired) {
-                    Text(text = "TEM VENCIDO · RETIRE", style = PixTypography.caption, color = PixColors.Pink)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = product.name, style = PixTypography.bodySecondary, color = PixColors.Gray100)
+                    Text(
+                        text = product.category ?: if (counted == null) "não contado" else "contado",
+                        style = PixTypography.caption,
+                        color = PixColors.Gray400,
+                    )
+                    if (product.hasExpired) {
+                        Text(text = "TEM VENCIDO · RETIRE", style = PixTypography.caption, color = PixColors.Pink)
+                    }
                 }
             }
 
