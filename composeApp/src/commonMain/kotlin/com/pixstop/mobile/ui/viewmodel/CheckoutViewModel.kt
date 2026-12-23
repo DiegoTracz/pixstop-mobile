@@ -38,41 +38,74 @@ data class CheckoutUiState(
     val placedOrder: Order? = null,
     val error: String? = null,
     /**
-     * As formas de pagamento abertas na tela. Com uma forma lembrada, a seção
-     * "Como pagar" vira uma linha com "trocar" (CHECKOUT_RAPIDO.md): a tela
-     * passa a ser uma confirmação, não um formulário.
+     * A lista de formas para o resto aberta pelo "Trocar". Fechada, a tela
+     * mostra só a forma escolhida, com o ícone: é uma confirmação, não um
+     * formulário (CHECKOUT_RAPIDO.md).
      */
-    val methodsExpanded: Boolean = true,
+    val remainderOpen: Boolean = false,
+    /** O controle dos pixels aberto pelo "ajustar". */
+    val adjustingPixels: Boolean = false,
 ) {
     /**
-     * Parte de como a pessoa pagou da última vez, se a forma ainda estiver
-     * disponível; senão, fica como a regra escolheu e as opções abrem. Os
-     * pixels lembrados respeitam o teto de hoje.
+     * Onde a tela parte: todos os pixels que dá para usar nesta compra e o
+     * resto no PIX, ou no cartão se foi assim da última vez e ele ainda
+     * servir. A quantia de pixels da compra anterior não é lembrada: partir do
+     * máximo de hoje é o que a pessoa quase sempre quer, e "Guardar" está a um
+     * toque.
      */
     fun withRememberedPayment(): CheckoutUiState {
-        val last = checkout?.lastPayment ?: return copy(methodsExpanded = true)
+        val checkout = checkout ?: return this
+        val start = copy(pixels = maxPixels, installments = 1, remainderOpen = false)
 
-        // "Misto" no servidor é PIX com pixels; na tela é a forma PIX com o
-        // controle de pixels, não uma forma à parte.
-        val method = if (last.method == PaymentMethod.Mixed) PaymentMethod.Money else last.method
-
-        if (method !in availableMethods) {
-            return copy(methodsExpanded = true)
+        if (!checkout.gatewayAvailable) {
+            return start.copy(method = PaymentMethod.Pixels)
         }
 
-        val remembered = copy(method = method, installments = 1, methodsExpanded = false)
-
-        // "Só pixels" quer dizer a compra inteira em pixels: parte do máximo de
-        // hoje, como o servidor faz, e não da quantia da compra anterior — que
-        // numa compra maior deixaria um resto e a tela diria que não cobre.
-        val pixels = when (last.method) {
-            PaymentMethod.Pixels -> remembered.maxPixels
-            PaymentMethod.Mixed -> min(last.pixels, remembered.maxPixels)
-            else -> 0
+        if (checkout.lastPayment?.method == PaymentMethod.Card && PaymentMethod.Card in availableMethods) {
+            return start.copy(
+                method = PaymentMethod.Card,
+                cardMode = if (savedCards.isNotEmpty()) CardMode.Saved else CardMode.New,
+            )
         }
 
-        return remembered.copy(pixels = pixels.coerceAtLeast(0))
+        return start.copy(method = PaymentMethod.Money)
     }
+
+    /** Os pixels pagam a compra inteira: não sobra resto, e a forma some da tela. */
+    val pixelsCoverAll: Boolean
+        get() = checkout != null && breakdown.money <= 0
+
+    /**
+     * A forma que vai ao servidor. Sem nada a cobrar é "só pixels", seja qual
+     * for a forma escolhida para o resto: é o que a compra foi, e é o que a
+     * próxima vai lembrar.
+     */
+    val sentMethod: PaymentMethod
+        get() = if (pixelsCoverAll) PaymentMethod.Pixels else method
+
+    /**
+     * As formas para o resto, na ordem do "Trocar": PIX, cada cartão guardado
+     * e o cartão novo.
+     */
+    val remainderOptions: List<RemainderOption>
+        get() = buildList {
+            if (checkout?.gatewayAvailable != true) return@buildList
+            add(RemainderOption.Pix)
+            if (canPayWithCard) {
+                savedCards.forEach { add(RemainderOption.Saved(it)) }
+                if (checkout.cardTokenizationAvailable) add(RemainderOption.New)
+            }
+        }
+
+    /** A forma do resto escolhida agora, como o "Trocar" a mostra. */
+    val currentRemainder: RemainderOption?
+        get() = when {
+            method == PaymentMethod.Money -> RemainderOption.Pix
+            method == PaymentMethod.Card && cardMode == CardMode.Saved ->
+                savedCards.firstOrNull { it.id == savedCardId }?.let { RemainderOption.Saved(it) }
+            method == PaymentMethod.Card && cardMode == CardMode.New -> RemainderOption.New
+            else -> null
+        }
 
     /** "Pagar R$ 12,00 com PIX": o botão diz como, para ninguém pagar com o cartão errado sem ver. */
     val payButtonLabel: String
@@ -88,9 +121,7 @@ data class CheckoutUiState(
                     ?.let { "no cartão •••• ${it.lastFour}" }
                     ?: "no cartão"
             }
-            val andPixels = if (method != PaymentMethod.Pixels && breakdown.pixelsDiscount > 0) " e pixels" else ""
-
-            return "Pagar ${formatMoney(charged)} $how$andPixels"
+            return "Pagar ${formatMoney(charged)} $how"
         }
 
     /**
@@ -126,14 +157,14 @@ data class CheckoutUiState(
             if (checkout?.cardTokenizationAvailable == true) add(CardMode.New)
         }
 
-    val usingNewCard: Boolean get() = method == PaymentMethod.Card && cardMode == CardMode.New
+    val usingNewCard: Boolean get() = sentMethod == PaymentMethod.Card && cardMode == CardMode.New
 
     val savedCards: List<com.pixstop.mobile.domain.model.SavedCard>
         get() = checkout?.savedCards.orEmpty()
 
     /** Parcelar só faz sentido no cartão e com valor a cobrar. */
     val canChooseInstallments: Boolean
-        get() = method == PaymentMethod.Card && breakdown.charged > 0
+        get() = sentMethod == PaymentMethod.Card && breakdown.charged > 0
 
     val breakdown: CheckoutBreakdown
         get() {
@@ -200,7 +231,7 @@ data class CheckoutUiState(
             }
 
             return when {
-                method != PaymentMethod.Card -> true
+                sentMethod != PaymentMethod.Card -> true
                 cardMode == CardMode.Saved -> savedCardId != null
                 // O cartão novo é conferido no envio; segurar o botão até o
                 // último dígito esconderia da pessoa o que falta preencher.
@@ -219,6 +250,13 @@ data class CheckoutUiState(
 enum class CardMode(val label: String) {
     Saved("Cartão salvo"),
     New("Novo cartão"),
+}
+
+/** Uma forma de pagar o que os pixels não cobrem. */
+sealed interface RemainderOption {
+    data object Pix : RemainderOption
+    data class Saved(val card: com.pixstop.mobile.domain.model.SavedCard) : RemainderOption
+    data object New : RemainderOption
 }
 
 class CheckoutViewModel(
@@ -246,12 +284,6 @@ class CheckoutViewModel(
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         checkout = checkout,
-                        // Começa no que a empresa aceita e a pessoa tem.
-                        method = if (!checkout.gatewayAvailable && checkout.pixelsEnabled) {
-                            PaymentMethod.Pixels
-                        } else {
-                            PaymentMethod.Money
-                        },
                         // O cartão padrão já vem escolhido, como na web: quem
                         // tem um só não precisa escolher nada.
                         savedCardId = (checkout.savedCards.firstOrNull { it.isDefault }
@@ -271,9 +303,32 @@ class CheckoutViewModel(
         }
     }
 
-    /** "Trocar": abre as formas que a lembrança tinha recolhido. */
-    fun expandMethods() {
-        _uiState.value = _uiState.value.copy(methodsExpanded = true)
+    /** "Trocar": abre a lista de formas para o resto. */
+    fun toggleRemainder() {
+        _uiState.value = _uiState.value.copy(remainderOpen = !_uiState.value.remainderOpen)
+    }
+
+    /** "ajustar": abre o controle dos pixels. */
+    fun toggleAdjustPixels() {
+        _uiState.value = _uiState.value.copy(adjustingPixels = !_uiState.value.adjustingPixels)
+    }
+
+    /** Escolher na lista do "Trocar" já fecha a lista: a escolha está feita. */
+    fun onRemainderChange(option: RemainderOption) {
+        when (option) {
+            RemainderOption.Pix -> onMethodChange(PaymentMethod.Money)
+            is RemainderOption.Saved -> {
+                onMethodChange(PaymentMethod.Card)
+                onCardModeChange(CardMode.Saved)
+                onSavedCardChange(option.card.id)
+            }
+            RemainderOption.New -> {
+                onMethodChange(PaymentMethod.Card)
+                onCardModeChange(CardMode.New)
+            }
+        }
+
+        _uiState.value = _uiState.value.copy(remainderOpen = false)
     }
 
     fun onMethodChange(method: PaymentMethod) {
@@ -312,10 +367,17 @@ class CheckoutViewModel(
         _uiState.value = state.copy(installments = value.coerceIn(1, state.maxInstallments), error = null)
     }
 
+    /**
+     * Abaixo do mínimo o servidor recusa o resgate: quem arrasta até ali fica
+     * no mínimo, e só o zero guarda tudo.
+     */
     fun onPixelsChange(value: Int) {
         val state = _uiState.value
+        val capped = min(value, state.maxPixels).coerceAtLeast(0)
+        val minimum = state.checkout?.minPixelsRedeem ?: 0
+        val pixels = if (capped in 1 until minimum) min(minimum, state.maxPixels) else capped
 
-        _uiState.value = state.copy(pixels = min(value, state.maxPixels).coerceAtLeast(0), error = null)
+        _uiState.value = state.copy(pixels = pixels, error = null)
     }
 
 
@@ -360,7 +422,7 @@ class CheckoutViewModel(
             }
 
             val result = orders.place(
-                method = state.method,
+                method = state.sentMethod,
                 pixels = state.pixels,
                 savedCardId = state.savedCardId.takeIf { state.cardMode == CardMode.Saved },
                 installments = state.installments,

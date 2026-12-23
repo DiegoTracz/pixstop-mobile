@@ -143,10 +143,10 @@ class CheckoutUiStateTest {
         assertEquals(emptyList(), CheckoutUiState().savedCards)
     }
 
-    /* ── O pagamento lembra da última vez (CHECKOUT_RAPIDO.md) ───────────── */
+    /* ── Pixels primeiro, o resto no PIX com "Trocar" (CHECKOUT_RAPIDO.md) ── */
 
     @Test
-    fun `parte da forma da ultima vez com as opcoes recolhidas`() {
+    fun `parte do cartao da ultima vez com a lista fechada`() {
         val state = CheckoutUiState(
             checkout = checkout(cards = listOf(padrao), lastPayment = LastPayment(PaymentMethod.Card, 0)),
             savedCardId = padrao.id,
@@ -154,61 +154,95 @@ class CheckoutUiStateTest {
         ).withRememberedPayment()
 
         assertEquals(PaymentMethod.Card, state.method)
-        assertFalse(state.methodsExpanded)
+        assertFalse(state.remainderOpen)
+        assertEquals(RemainderOption.Saved(padrao), state.currentRemainder)
         // O botão diz com qual cartão: 10,00 + 4% + 0,50 = 10,90.
         assertEquals("Pagar R$ 10,90 no cartão •••• 9999", state.payButtonLabel)
     }
 
     @Test
-    fun `forma lembrada que a empresa nao aceita mais nao e escolhida e as opcoes abrem`() {
+    fun `cartao lembrado que a empresa nao aceita mais volta ao PIX`() {
         val state = CheckoutUiState(
             checkout = checkout(cards = emptyList(), publicKey = false, lastPayment = LastPayment(PaymentMethod.Card, 0)),
         ).withRememberedPayment()
 
         assertEquals(PaymentMethod.Money, state.method)
-        assertTrue(state.methodsExpanded)
+        assertEquals(RemainderOption.Pix, state.currentRemainder)
+        assertFalse(state.remainderOpen)
     }
 
     @Test
-    fun `sem lembranca as opcoes vem abertas e o botao diz com PIX`() {
+    fun `sem lembranca o resto vai no PIX com a lista fechada`() {
         val state = CheckoutUiState(checkout = checkout()).withRememberedPayment()
 
-        assertTrue(state.methodsExpanded)
+        assertFalse(state.remainderOpen)
+        assertEquals(RemainderOption.Pix, state.currentRemainder)
         assertEquals("Pagar R$ 10,00 com PIX", state.payButtonLabel)
     }
 
     @Test
-    fun `os pixels lembrados respeitam o teto de hoje`() {
+    fun `os pixels partem do maximo de hoje e nao da compra anterior`() {
         // Carteira com 300 pixels, teto de 50% de R$ 10,00 = 500 pixels: o teto é a carteira.
-        val base = checkout(lastPayment = LastPayment(PaymentMethod.Mixed, 999)).copy(walletPixels = 300, maxPixels = 300)
+        val base = checkout(lastPayment = LastPayment(PaymentMethod.Mixed, 120)).copy(walletPixels = 300, maxPixels = 300)
         val state = CheckoutUiState(checkout = base).withRememberedPayment()
 
-        // "Misto" do servidor vira PIX com o controle de pixels preenchido.
         assertEquals(PaymentMethod.Money, state.method)
-        assertEquals(state.maxPixels, state.pixels)
-        assertTrue(state.pixels <= 300)
-        assertEquals("Pagar R$ 7,00 com PIX e pixels", state.payButtonLabel)
+        assertEquals(300, state.pixels)
+        assertEquals("Pagar R$ 7,00 com PIX", state.payButtonLabel)
+        assertEquals(PaymentMethod.Money, state.sentMethod)
     }
 
     @Test
-    fun `so pixels lembrado parte do maximo de hoje e nao da compra anterior`() {
-        // Da última vez foram 300 pixels; hoje a compra é de R$ 10,00 e a carteira cobre tudo.
+    fun `sem lembranca nenhuma os pixels ja vem todos aplicados`() {
+        val base = checkout().copy(walletPixels = 300, maxPixels = 300)
+        val state = CheckoutUiState(checkout = base).withRememberedPayment()
+
+        assertEquals(300, state.pixels)
+        assertFalse(state.adjustingPixels)
+    }
+
+    @Test
+    fun `pixels que pagam tudo viram so pixels no envio`() {
         val base = checkout(lastPayment = LastPayment(PaymentMethod.Pixels, 300))
             .copy(walletPixels = 5000, walletPixelsAsMoney = 5000, maxPixels = 1000, maxDiscountPercentage = 100.0)
         val state = CheckoutUiState(checkout = base).withRememberedPayment()
 
-        assertEquals(PaymentMethod.Pixels, state.method)
         assertEquals(1000, state.pixels)
+        assertTrue(state.pixelsCoverAll)
+        assertEquals(PaymentMethod.Pixels, state.sentMethod)
         assertEquals("Concluir pedido", state.payButtonLabel)
     }
 
     @Test
-    fun `nada a cobrar vira concluir pedido`() {
-        // Sem teto de desconto e com pixels para a compra inteira, não sobra nada a cobrar.
-        val base = checkout(lastPayment = LastPayment(PaymentMethod.Pixels, 1000))
+    fun `cartao escolhido com os pixels cobrindo tudo nao cobra taxa nem pede cartao`() {
+        val base = checkout(cards = listOf(padrao))
             .copy(walletPixels = 1000, walletPixelsAsMoney = 1000, maxPixels = 1000, maxDiscountPercentage = 100.0)
+        val state = CheckoutUiState(checkout = base, method = PaymentMethod.Card, cardMode = CardMode.New, pixels = 1000)
+
+        assertEquals(PaymentMethod.Pixels, state.sentMethod)
+        assertFalse(state.usingNewCard)
+        assertFalse(state.canChooseInstallments)
+        assertTrue(state.canPlace)
+    }
+
+    @Test
+    fun `sem gateway o resto nao tem como ser pago`() {
+        val base = checkout(gateway = false).copy(walletPixels = 300, maxPixels = 300)
         val state = CheckoutUiState(checkout = base).withRememberedPayment()
 
-        assertEquals("Concluir pedido", state.payButtonLabel)
+        assertEquals(PaymentMethod.Pixels, state.method)
+        assertEquals(emptyList(), state.remainderOptions)
+        assertTrue(state.missingMoney)
+        assertFalse(state.canPlace)
+    }
+
+    @Test
+    fun `trocar lista PIX cada cartao guardado e o cartao novo`() {
+        val state = CheckoutUiState(checkout = checkout(cards = listOf(cartao, padrao)))
+
+        assertEquals(
+            listOf(RemainderOption.Pix, RemainderOption.Saved(cartao), RemainderOption.Saved(padrao), RemainderOption.New),
+            state.remainderOptions,
+        )
     }
 }

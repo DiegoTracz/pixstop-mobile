@@ -229,4 +229,24 @@ class CheckoutCardFlowTest {
         assertContains(orderApi.lastBody, "\"saved_card_id\":7")
         assertFalse(orderApi.lastBody.contains("card_token"), orderApi.lastBody)
     }
+
+    @Test
+    fun `escolher o cartao novo pelo trocar fecha a lista e vai no cartao`() = cardTest {
+        val orderApi = FakeApi()
+        val gateway = FakeApi()
+        val model = viewModel(orderApi, gateway)
+
+        model.toggleRemainder()
+        model.onRemainderChange(RemainderOption.New)
+        model.onCardChange(cartaoBom)
+
+        assertFalse(model.uiState.value.remainderOpen)
+
+        orderApi.nextBody = orderBody
+        model.place()
+        model.awaitPlaceResult()
+
+        assertContains(orderApi.lastBody, "\"payment_method\":\"card\"")
+        assertContains(orderApi.lastBody, "\"card_token\":\"tok-abc\"")
+    }
 }

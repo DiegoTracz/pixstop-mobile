@@ -53,7 +53,10 @@ fun PixelCoin(modifier: Modifier = Modifier, size: Dp = 16.dp, stacked: Boolean 
 
 private const val GRID = 16f
 
+/** O amarelo do pixel, o mesmo nos dois temas: é a cor do dinheiro do sistema. */
+val PixelCoinYellow = Color(0xFFFFC93C)
+
 /** O amarelo do pixel, o brilho do canto e a versão apagada do de trás. */
-private val Pixel = Color(0xFFFFC93C)
+private val Pixel = PixelCoinYellow
 private val Shine = Color(0xFFFFF1A8)
 private val PixelDim = Color(0x73FFC93C)
