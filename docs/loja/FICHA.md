@@ -4,6 +4,12 @@ O texto que vai na App Store e no Google Play, pronto para colar. As imagens
 estão em `capturas/` e são refeitas por `ferramentas/molduras.py` a partir de
 `capturas/originais/`.
 
+As artes para enviar agora são as 3D, com o celular e o mascote LED:
+`capturas/3d-app-store-6.9/` (1290 × 2796, moldura de iPhone, vai no espaço de
+6,9" da App Store Connect) e `capturas/3d-google-play/` (1080 × 1920). Saem do
+Blender por `renderizar.sh` e `renderizar-ios.sh` em
+`~/Documents/pixelstop/play-store/capturas/3d`, no PC do Diego.
+
 ## Identidade
 
 | Campo | Valor |
