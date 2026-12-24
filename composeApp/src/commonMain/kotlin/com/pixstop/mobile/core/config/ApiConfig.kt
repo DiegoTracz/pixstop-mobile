@@ -206,6 +206,9 @@ object ApiConfig {
         const val PRIZE_WHEEL = "prize-wheel"
         const val PRIZE_WHEEL_SPIN = "prize-wheel/spin"
 
+        /** Boas-vindas: registra o primeiro acesso e entrega os pixels da empresa. */
+        const val WELCOME = "welcome"
+
         // ── Gestor ────────────────────────────────────────────────────────
         const val TEAM = "team"
 

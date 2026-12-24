@@ -30,6 +30,7 @@ import com.pixstop.mobile.domain.model.Category
 import com.pixstop.mobile.domain.model.Order
 import com.pixstop.mobile.domain.model.PixelWallet
 import com.pixstop.mobile.domain.model.Product
+import com.pixstop.mobile.domain.model.Welcome
 import com.pixstop.mobile.ui.components.AppIcon
 import com.pixstop.mobile.ui.components.AppIconType
 import com.pixstop.mobile.ui.components.DiscountTag
@@ -67,6 +68,7 @@ fun HomeFeed(
     onOpenProgress: () -> Unit,
     onAddToCart: (Long) -> Unit,
     onOpenPrizeWheel: () -> Unit = {},
+    onStartMission: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (state.isLoading) {
@@ -101,6 +103,19 @@ fun HomeFeed(
                     progression = progression,
                     onClick = onOpenProgress,
                     modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+        }
+
+        // A missão de boas-vindas, enquanto houver o que ganhar: é a primeira
+        // coisa que a gamificação pede a quem chega, e some depois de paga.
+        state.mission?.let { mission ->
+            item {
+                MissionCard(
+                    mission = mission,
+                    isClaiming = state.isClaimingWelcome,
+                    notice = state.missionError.takeIf { !state.isMissionOpen },
+                    onStart = onStartMission,
                 )
             }
         }
@@ -252,6 +267,76 @@ private fun WalletCard(wallet: PixelWallet, onClick: () -> Unit) {
                 style = PixTypography.caption,
                 color = PixColors.Pink,
             )
+        }
+    }
+}
+
+/** O que a missão paga, um prêmio por item: "+200 PIXELS" e "+20 XP". */
+fun missionPrizes(mission: Welcome): List<String> = listOfNotNull(
+    "+${mission.available} PIXELS".takeIf { mission.available > 0 },
+    "+${mission.xp} XP".takeIf { mission.xp > 0 },
+)
+
+/** Os prêmios da missão numa frase: "+200 PIXELS · +20 XP". */
+fun missionPrize(mission: Welcome): String = missionPrizes(mission).joinToString(" · ")
+
+/**
+ * A missão de boas-vindas: conhecer o app e criar o avatar. O prêmio aparece
+ * antes de a pessoa começar, porque é ele que a faz tocar.
+ */
+@Composable
+private fun MissionCard(mission: Welcome, isClaiming: Boolean, notice: String?, onStart: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .border(2.dp, PixColors.Yellow)
+            .background(PixColors.Darker)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(56.dp).border(2.dp, PixColors.Yellow).background(PixColors.Gray800),
+                contentAlignment = Alignment.Center,
+            ) {
+                PixelCoin(size = 32.dp, stacked = true)
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(text = "MISSAO", style = PixTypography.badgeText, color = PixColors.Gray400)
+                Text(text = "Primeiros passos", style = PixTypography.sectionTitle, color = PixColors.Yellow)
+                Text(
+                    text = if (mission.completed) {
+                        "Você já conheceu o app. Falta só pegar o prêmio."
+                    } else {
+                        "Conheça o app e crie o seu avatar em pixel art."
+                    },
+                    style = PixTypography.caption,
+                    color = PixColors.Gray100,
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Um prêmio por linha: na fonte pixel os dois lado a lado não
+            // cabem ao lado do botão, e a quebra deixava o "XP" órfão.
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                missionPrizes(mission).forEach { prize ->
+                    Text(text = prize, style = PixTypography.sectionTitle, color = PixColors.Cyan, maxLines = 1)
+                }
+            }
+
+            PixelButton(
+                text = if (mission.completed) "Resgatar" else "Começar",
+                onClick = onStart,
+                buttonSize = PixelButtonSize.Small,
+                isLoading = isClaiming,
+            )
+        }
+
+        notice?.let {
+            Text(text = it, style = PixTypography.caption, color = PixColors.Gray400)
         }
     }
 }

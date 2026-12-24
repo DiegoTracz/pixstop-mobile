@@ -94,7 +94,7 @@ data class QuotaReward(val challenge: String, val unitsRequired: Int, val unitLa
 
 data class MedalReward(val code: String, val title: String, val xp: Int)
 
-enum class RewardKind { Cashback, Quota, Medal, Level }
+enum class RewardKind { Cashback, Quota, Medal, Level, Welcome }
 
 enum class RewardChest { None, Blue, Green }
 

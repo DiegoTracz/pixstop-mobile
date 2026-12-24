@@ -318,7 +318,7 @@ private object Ink {
 private class StageLook(val background: Color, val floor: Color, val rays: Color?)
 
 private fun stageOf(scene: RewardScene) = when (scene.kind) {
-    RewardKind.Level -> StageLook(Color(0xFF0149C8), Color(0xFF013BA3), Ink.GoldLight)
+    RewardKind.Level, RewardKind.Welcome -> StageLook(Color(0xFF0149C8), Color(0xFF013BA3), Ink.GoldLight)
     RewardKind.Cashback -> StageLook(Color(0xFF0B1020), Color(0xFF111A33), null)
     RewardKind.Quota -> StageLook(Color(0xFF06301F), Color(0xFF07402A), Ink.GreenLight)
     RewardKind.Medal -> StageLook(Color(0xFF1A1240), Color(0xFF241A57), Ink.GoldLight)

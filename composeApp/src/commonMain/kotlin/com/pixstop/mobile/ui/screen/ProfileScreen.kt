@@ -287,7 +287,7 @@ private fun AppearanceSection(selected: AppThemeMode, onSelect: (AppThemeMode) -
 }
 
 @Composable
-private fun AvatarSection(
+internal fun AvatarSection(
     state: PixelAvatarUiState,
     userName: String?,
     avatarUrl: String?,

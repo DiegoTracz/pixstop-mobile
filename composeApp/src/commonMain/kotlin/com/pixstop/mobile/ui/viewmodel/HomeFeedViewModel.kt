@@ -2,11 +2,13 @@ package com.pixstop.mobile.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pixstop.mobile.core.notification.devicePlatform
 import com.pixstop.mobile.core.storage.SessionStore
 import com.pixstop.mobile.data.repository.ChallengeRepository
 import com.pixstop.mobile.data.repository.PrizeWheelRepository
 import com.pixstop.mobile.data.repository.OrderRepository
 import com.pixstop.mobile.data.repository.ShopRepository
+import com.pixstop.mobile.data.repository.WelcomeRepository
 import com.pixstop.mobile.domain.model.Category
 import com.pixstop.mobile.domain.model.Challenge
 import com.pixstop.mobile.domain.model.PrizeWheel
@@ -14,6 +16,8 @@ import com.pixstop.mobile.domain.model.Order
 import com.pixstop.mobile.domain.model.Outcome
 import com.pixstop.mobile.domain.model.PixelWallet
 import com.pixstop.mobile.domain.model.Product
+import com.pixstop.mobile.domain.model.RewardScene
+import com.pixstop.mobile.domain.model.Welcome
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -33,6 +37,14 @@ data class HomeFeedUiState(
     val challenge: Challenge? = null,
     /** A roleta de prêmios girando agora (docs/plans/LANCAMENTO_LOCARMAIS.md no servidor). */
     val prizeWheel: PrizeWheel? = null,
+    /** A missão de boas-vindas, enquanto houver o que ganhar: o início mostra o cartão. */
+    val mission: Welcome? = null,
+    /** O passeio da missão aberto por cima do início. */
+    val isMissionOpen: Boolean = false,
+    val isClaimingWelcome: Boolean = false,
+    val missionError: String? = null,
+    /** A festa da missão, depois que a pessoa a concluiu. */
+    val welcome: List<RewardScene> = emptyList(),
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val error: String? = null,
@@ -54,6 +66,7 @@ class HomeFeedViewModel(
     private val session: SessionStore,
     private val challenges: ChallengeRepository,
     private val prizeWheels: PrizeWheelRepository,
+    private val welcomes: WelcomeRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeFeedUiState())
@@ -73,7 +86,74 @@ class HomeFeedViewModel(
         load(isRefresh = true)
     }
 
+    /**
+     * O toque no cartão da missão. Quem já fez o passeio e só não recebeu
+     * (a empresa ligou os pixels depois) resgata direto, sem repeti-lo.
+     */
+    fun startMission() {
+        val mission = _uiState.value.mission ?: return
+
+        if (mission.completed) {
+            claimWelcome()
+            return
+        }
+
+        _uiState.value = _uiState.value.copy(isMissionOpen = true, missionError = null)
+    }
+
+    /** "Agora não": o passeio fecha e o cartão continua no início. */
+    fun closeMission() {
+        _uiState.value = _uiState.value.copy(isMissionOpen = false, missionError = null)
+    }
+
+    fun claimWelcome() {
+        if (_uiState.value.isClaimingWelcome) {
+            return
+        }
+        _uiState.value = _uiState.value.copy(isClaimingWelcome = true, missionError = null)
+
+        viewModelScope.launch {
+            val claimed = (welcomes.claim(devicePlatform) as? Outcome.Success)?.value
+
+            if (claimed == null) {
+                _uiState.value = _uiState.value.copy(isClaimingWelcome = false, missionError = MISSION_FAILED)
+                return@launch
+            }
+
+            val scenes = claimed.scenes()
+            val wallet = if (scenes.isNotEmpty()) (shop.pixelWallet() as? Outcome.Success)?.value else null
+
+            _uiState.value = _uiState.value.copy(
+                isClaimingWelcome = false,
+                isMissionOpen = false,
+                mission = claimed.takeIf { it.isOnOffer },
+                missionError = MISSION_WAITING.takeIf { scenes.isEmpty() && claimed.isOnOffer },
+                welcome = scenes,
+                wallet = wallet ?: _uiState.value.wallet,
+            )
+        }
+    }
+
+    fun dismissWelcome() {
+        _uiState.value = _uiState.value.copy(welcome = emptyList())
+    }
+
+    /**
+     * A missão acompanha cada carga do início, e não só a primeira: trocar de
+     * empresa recarrega a tela, e cada empresa tem a sua. Aqui só se registra
+     * o acesso e se pergunta o que a missão ainda paga.
+     */
+    private fun openWelcome() {
+        viewModelScope.launch {
+            val welcome = (welcomes.open(devicePlatform) as? Outcome.Success)?.value ?: return@launch
+
+            _uiState.value = _uiState.value.copy(mission = welcome.takeIf { it.isOnOffer })
+        }
+    }
+
     private fun load(isRefresh: Boolean = false) {
+        openWelcome()
+
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(
                 isLoading = !isRefresh && !_uiState.value.hasContent,
@@ -151,6 +231,8 @@ class HomeFeedViewModel(
         /** Poucos e recentes: a lista é um atalho, não um catálogo. */
         const val BUY_AGAIN_LIMIT = 6
         const val PROMO_LIMIT = 10
+        const val MISSION_FAILED = "Não deu para concluir agora. Tente de novo em instantes."
+        const val MISSION_WAITING = "Missão concluída. Os pixels chegam assim que a empresa liberar."
     }
 }
 

@@ -35,6 +35,7 @@ import com.pixstop.mobile.data.repository.StaffRepository
 import com.pixstop.mobile.core.storage.CelebratedOrders
 import com.pixstop.mobile.data.repository.ChallengeRepository
 import com.pixstop.mobile.data.repository.PrizeWheelRepository
+import com.pixstop.mobile.data.repository.WelcomeRepository
 import com.pixstop.mobile.data.repository.ProgressRepository
 import com.pixstop.mobile.data.repository.TeamRepository
 import com.pixstop.mobile.ui.viewmodel.BuyPixelsViewModel
@@ -115,6 +116,7 @@ val dataModule: Module = module {
     single { ProgressRepository(get()) }
     single { ChallengeRepository(get()) }
     single { PrizeWheelRepository(get()) }
+    single { WelcomeRepository(get()) }
     single { CelebratedOrders(Settings()) }
     single { CardRepository(get()) }
     single { PixelInviteRepository(get()) }
@@ -153,7 +155,7 @@ val viewModelModule: Module = module {
     viewModel { ProfileViewModel(get(), get()) }
     viewModel { NotificationsViewModel(get(), get()) }
     viewModel { ShopViewModel(get()) }
-    viewModel { HomeFeedViewModel(get(), get(), get(), get(), get()) }
+    viewModel { HomeFeedViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { PrizeWheelViewModel(get()) }
     viewModel { ProductDetailViewModel(get()) }
     viewModel { CartViewModel(get(), get()) }

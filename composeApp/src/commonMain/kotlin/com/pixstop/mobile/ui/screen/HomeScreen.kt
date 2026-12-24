@@ -64,6 +64,7 @@ import com.pixstop.mobile.ui.theme.PixTypography
 import com.pixstop.mobile.core.storage.currentHourOfDay
 import com.pixstop.mobile.core.text.greetingForHour
 import kotlinx.coroutines.delay
+import com.pixstop.mobile.ui.components.reward.RewardCelebration
 import com.pixstop.mobile.ui.viewmodel.HomeFeedViewModel
 import com.pixstop.mobile.ui.viewmodel.ShopViewModel
 import com.pixstop.mobile.ui.viewmodel.CartViewModel
@@ -172,6 +173,33 @@ fun HomeScreen(
         if (destinations.none { it.name == selectedTab }) {
             selectedTab = destinations.firstOrNull()?.name ?: Destination.Home.name
         }
+    }
+
+    // A festa da missão cobre a tela só depois de concluída. A barra de XP
+    // e o perfil vêm da sessão, que precisa reler o que a missão rendeu.
+    if (feed.welcome.isNotEmpty()) {
+        RewardCelebration(
+            scenes = feed.welcome,
+            onFinished = {
+                homeFeedViewModel.dismissWelcome()
+                sessionViewModel.refresh()
+            },
+        )
+        return
+    }
+
+    // A missão começa no cartão do início; o passeio pelo app termina no
+    // avatar em pixel art, e é ao terminar que a pessoa recebe o prêmio.
+    feed.mission?.takeIf { feed.isMissionOpen }?.let { mission ->
+        WelcomeOnboarding(
+            prize = missionPrize(mission),
+            user = session.account?.user,
+            isClaiming = feed.isClaimingWelcome,
+            error = feed.missionError,
+            onAvatarApplied = sessionViewModel::refresh,
+            onClaim = homeFeedViewModel::claimWelcome,
+            onDismiss = homeFeedViewModel::closeMission,
+        )
     }
 
     if (switcherOpen) {
@@ -322,6 +350,7 @@ fun HomeScreen(
                     onOpenPixels = { onDestination(Destination.Pixels) },
                     onOpenProgress = { onDestination(Destination.Progress) },
                     onOpenPrizeWheel = onOpenPrizeWheel,
+                    onStartMission = homeFeedViewModel::startMission,
                     // O feed vende da mesma porta que a vitrine resolveu: são
                     // a mesma loja, e o carrinho é de uma geladeira só.
                     onAddToCart = { cartViewModel.add(it, applianceId = shopState.appliance?.id) },
