@@ -102,8 +102,8 @@ def montar_geladeira(nome, quadro="geladeira/larga/quadro-00.png", com_celular=T
         camada.alpha_composite(cel, (700 * K, 28 * K))
         led = Image.open(os.path.join(RENDER, "led.png")).convert("RGBA")
         led = led.crop(led.getbbox())
-        h = 204 * K; led = led.resize((round(led.width * h / led.height), h), Image.LANCZOS)
-        camada.alpha_composite(led, (726 * K, 288 * K))
+        h = 214 * K; led = led.resize((round(led.width * h / led.height), h), Image.LANCZOS)
+        camada.alpha_composite(led, (474 * K, 272 * K))
         im = Image.alpha_composite(im, sombra(camada, alfa=140))
         im = Image.alpha_composite(im, camada)
 
