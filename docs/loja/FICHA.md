@@ -70,7 +70,7 @@ geladeira,mercado,autoatendimento,lanche,empresa,benefício,pix,snack,bebida,min
 
 - **Descrição curta (80):** A loja da geladeira da sua empresa: pague pelo celular e retire na hora.
 - **Descrição completa:** a mesma da App Store.
-- **Gráfico de destaque (1024x500):** ainda não feito.
+- **Gráfico de destaque (1024x500):** `capa/google-play-destaque-1024x500.png`: a geladeira 3D da página inicial do site, com a marca e o celular. Para refazer, `ferramentas/capturar-geladeira.mjs` fotografa a geladeira do site e `ferramentas/capa.py` monta a arte (os caminhos do script apontam para a pasta de trabalho em `~/Documents/pixelstop/play-store/capa`).
 
 ## Informações para a revisão (App Store e Play)
 
