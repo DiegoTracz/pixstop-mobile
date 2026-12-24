@@ -75,7 +75,7 @@ montar("destaque-1024x500.png", False)
 montar("destaque-1024x500-azul.png", True)
 
 
-def montar_geladeira(nome, quadro="geladeira/larga/quadro-00.png", com_celular=True):
+def montar_geladeira(nome, quadro="geladeira/larga/quadro-00.png", com_celular=True, celular="celular-sem-led.png"):
     """Capa escura com a geladeira 3D da página inicial (capturar-geladeira.mjs)."""
     cena = Image.open(os.path.join(AQUI, quadro)).convert("RGB")
     centro = 660 if com_celular else 760  # onde a geladeira fica na capa
@@ -97,13 +97,16 @@ def montar_geladeira(nome, quadro="geladeira/larga/quadro-00.png", com_celular=T
     if com_celular:
         camada = Image.new("RGBA", im.size, (0, 0, 0, 0))
         # Celular sem o mascote (cena.py com "sem_mascote"): o LED entra inteiro, por cima.
-        cel = Image.open(os.path.join(AQUI, "celular-sem-led.png")).convert("RGBA")
+        cel = Image.open(os.path.join(AQUI, celular)).convert("RGBA")
         h = 560 * K; cel = cel.resize((round(cel.width * h / cel.height), h), Image.LANCZOS)
         camada.alpha_composite(cel, (700 * K, 28 * K))
         led = Image.open(os.path.join(RENDER, "led.png")).convert("RGBA")
         led = led.crop(led.getbbox()).transpose(Image.FLIP_LEFT_RIGHT)  # virado para a geladeira
-        h = 186 * K; led = led.resize((round(led.width * h / led.height), h), Image.LANCZOS)
-        camada.alpha_composite(led, (58 * K, 306 * K))
+        h = 206 * K; led = led.resize((round(led.width * h / led.height), h), Image.LANCZOS)
+        chao = Image.new("RGBA", im.size, (0, 0, 0, 0))
+        ImageDraw.Draw(chao).ellipse([40 * K, 468 * K, 170 * K, 498 * K], fill=(1, 93, 250, 150))
+        im = Image.alpha_composite(im, chao.filter(ImageFilter.GaussianBlur(10 * K)))
+        camada.alpha_composite(led, (62 * K, 282 * K))
         im = Image.alpha_composite(im, sombra(camada, alfa=140))
         im = Image.alpha_composite(im, camada)
 
@@ -118,9 +121,18 @@ def montar_geladeira(nome, quadro="geladeira/larga/quadro-00.png", com_celular=T
         y = (160 + i * 46) * K
         d.text((x0 + 3 * K, y + 3 * K), linha, font=f, fill=(255, 0, 230))
         d.text((x0, y), linha, font=f, fill=(255, 255, 255))
-    f2 = ImageFont.truetype(INTER, 21 * K)
-    d.text((x0, 266 * K), "Compre, ganhe pixels e suba de nível.", font=f2, fill=(205, 215, 240))
+    # A frase é a fala do mascote: balão de pixel com a ponta virada para ele.
+    bx, by, bl, ba, q = 176 * K, 296 * K, 292 * K, 78 * K, 4 * K
+    for dx, dy, cor in ((q, q, (255, 0, 230)), (0, 0, (255, 255, 255))):
+        d.rectangle([bx + q + dx, by + dy, bx + bl - q + dx, by + ba + dy], fill=cor)
+        d.rectangle([bx + dx, by + q + dy, bx + bl + dx, by + ba - q + dy], fill=cor)
+        for n in range(4):  # ponta em degraus
+            d.rectangle([bx - (n + 1) * q + dx, by + 30 * K + n * q + dy, bx + dx, by + 30 * K + (n + 1) * q + q + dy], fill=cor)
+    f2 = ImageFont.truetype(PIXEL, 12 * K)
+    for n, linha in enumerate(["Compre, ganhe pixels", "e suba de nível!"]):
+        d.text((bx + 20 * K, by + (20 + n * 26) * K), linha, font=f2, fill=(1, 93, 250) if n == 0 else (11, 16, 32))
     im.convert("RGB").resize((L, A), Image.LANCZOS).save(os.path.join(AQUI, nome), optimize=True)
 
 montar_geladeira("destaque-geladeira-1024x500.png")
 montar_geladeira("destaque-geladeira-sem-celular-1024x500.png", com_celular=False)
+montar_geladeira("destaque-geladeira-app-escuro-1024x500.png", celular="celular-escuro-sem-led.png")
