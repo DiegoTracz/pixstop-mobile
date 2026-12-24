@@ -102,8 +102,8 @@ def montar_geladeira(nome, quadro="geladeira/larga/quadro-00.png", com_celular=T
         camada.alpha_composite(cel, (700 * K, 28 * K))
         led = Image.open(os.path.join(RENDER, "led.png")).convert("RGBA")
         led = led.crop(led.getbbox())
-        h = 214 * K; led = led.resize((round(led.width * h / led.height), h), Image.LANCZOS)
-        camada.alpha_composite(led, (474 * K, 272 * K))
+        h = 186 * K; led = led.resize((round(led.width * h / led.height), h), Image.LANCZOS)
+        camada.alpha_composite(led, (58 * K, 306 * K))
         im = Image.alpha_composite(im, sombra(camada, alfa=140))
         im = Image.alpha_composite(im, camada)
 
@@ -111,15 +111,15 @@ def montar_geladeira(nome, quadro="geladeira/larga/quadro-00.png", com_celular=T
     x0 = 56 * K
     palavra = svg("wordmark", 330 * K)
     bandeira = svg("mark", 70 * K)
-    im.alpha_composite(bandeira, (x0, 96 * K))
-    im.alpha_composite(palavra, (x0 + bandeira.width + 12 * K, 96 * K + (bandeira.height - palavra.height) // 2 + 4 * K))
+    im.alpha_composite(bandeira, (x0, 44 * K))
+    im.alpha_composite(palavra, (x0 + bandeira.width + 12 * K, 44 * K + (bandeira.height - palavra.height) // 2 + 4 * K))
     f = ImageFont.truetype(PIXEL, 28 * K)
     for i, linha in enumerate(["Sua geladeira", "virou um jogo"]):
-        y = (222 + i * 46) * K
+        y = (160 + i * 46) * K
         d.text((x0 + 3 * K, y + 3 * K), linha, font=f, fill=(255, 0, 230))
         d.text((x0, y), linha, font=f, fill=(255, 255, 255))
     f2 = ImageFont.truetype(INTER, 21 * K)
-    d.text((x0, 336 * K), "Compre, ganhe pixels e suba de nível.", font=f2, fill=(205, 215, 240))
+    d.text((x0, 266 * K), "Compre, ganhe pixels e suba de nível.", font=f2, fill=(205, 215, 240))
     im.convert("RGB").resize((L, A), Image.LANCZOS).save(os.path.join(AQUI, nome), optimize=True)
 
 montar_geladeira("destaque-geladeira-1024x500.png")
